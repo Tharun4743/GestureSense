@@ -1,180 +1,86 @@
 # 🖐️ GestureSense
 
-**Dual-Hand Gesture-Based Laptop Controller — Real-time spatial tracking for touchless monitor brightness and master audio volume control.**
+> **Dual-hand gesture-based laptop controller for touchless screen brightness and system volume using OpenCV and MediaPipe.**
 
-[![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11-3776AB.svg?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![OpenCV](https://img.shields.io/badge/OpenCV-Computer%20Vision-5C3EE8.svg?style=flat-square&logo=opencv&logoColor=white)](https://opencv.org/)
-[![MediaPipe](https://img.shields.io/badge/MediaPipe-0.10.14-007ACC.svg?style=flat-square&logo=google&logoColor=white)](https://developers.google.com/mediapipe)
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D6.svg?style=flat-square&logo=windows&logoColor=white)](https://microsoft.com/windows)
-[![Architecture](https://img.shields.io/badge/Architecture-Dual--Hand%20Spatial-success.svg?style=flat-square)](#)
-[![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
-
----
-
-## 💡 What is GestureSense?
-
-**GestureSense** is a high-performance computer vision system that turns your standard laptop webcam into an intuitive touchless controller. Utilizing Google MediaPipe's high-fidelity hand landmarker model and OpenCV, GestureSense enables independent, simultaneous adjustment of system volume and screen brightness using natural hand gestures.
-
-- **Independent Dual-Hand Control:** Left hand controls monitor backlight brightness; right hand controls master audio gain.
-- **Palm-Normalized Spatial Dynamics:** Calculates Euclidean distance between thumb and index fingertips normalized against palm size (wrist to middle MCP), ensuring consistent sensitivity regardless of hand distance from the webcam.
-- **Pinky State Lock:** Raise your pinky finger above the PIP joint to instantly freeze the current setting, preventing unintended drift when resting or moving hands.
-- **Exponential Moving Average (EMA) Filtering:** Applies algorithmic smoothing ($a = 0.15$) to eradicate sensor noise and produce fluid level transitions.
-- **Dark-Mode Visual HUD:** Minimalist, high-contrast overlay displaying live percentage metrics, dynamic fill bars, and hand presence indicators.
-- **Windows 11 Code Integrity Compliant:** Configured with verified MediaPipe binaries to prevent Windows Smart App Control (SAC) policy blocks (`WinError 4551`).
-
-```
-┌─────────────────────────────────┐
-│     Live Webcam Stream (720p)   │
-└────────────────┬────────────────┘
-                 │ Frame Capture & Mirroring (cv2)
-                 ▼
-┌─────────────────────────────────┐
-│ MediaPipe HandLandmarker Model  │
-│  (21 3D Landmarks per Hand)     │
-└────────┬────────────────┬───────┘
-         │                │
-   [Left Hand]      [Right Hand]
-         │                │
-         ▼                ▼
-┌─────────────────┐┌─────────────────┐
-│  Brightness     ││  Volume         │
-│  Spatial Engine ││  Spatial Engine │
-└────────┬────────┘└────────┬────────┘
-         │                  │
-         ▼                  ▼
-┌─────────────────┐┌─────────────────┐
-│ Screen Brightness││ Windows Core   │
-│ Control (DDC/CI)││ Audio (Pycaw)   │
-└─────────────────┘└─────────────────┘
-```
+[![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![OpenCV](https://img.shields.io/badge/OpenCV-Computer%20Vision-5C3EE8?style=flat-square&logo=opencv&logoColor=white)](https://opencv.org/)
+[![MediaPipe](https://img.shields.io/badge/MediaPipe-0.10.14-007ACC?style=flat-square&logo=google&logoColor=white)](https://developers.google.com/mediapipe)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D6?style=flat-square&logo=windows&logoColor=white)](https://microsoft.com/windows)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 
 ---
 
-## 🎮 Gesture Control & Interaction Matrix
+## Visual Preview
 
-```
-       LEFT HAND (Brightness)                       RIGHT HAND (Volume)
-   ┌───────────────────────────────┐           ┌───────────────────────────────┐
-   │  Pinch (Thumb + Index):  0%   │           │  Pinch (Thumb + Index):  0%   │
-   │  Spread (Thumb + Index): 100% │           │  Spread (Thumb + Index): 100% │
-   │  Pinky Up: Lock Brightness    │           │  Pinky Up: Lock Volume        │
-   │  Pinky Down: Unlock Control   │           │  Pinky Down: Unlock Control   │
-   └───────────────────────────────┘           └───────────────────────────────┘
-```
-
-| Hand | Gesture | Action | Operational Mechanism | Level Dynamics |
-| :--- | :--- | :--- | :--- | :--- |
-| **Left Hand** | **Pinch** (Thumb + Index) | **Decrease Brightness** | Normalized ratio $< 0.20$ | Decreases down to 0% |
-| **Left Hand** | **Spread** (Thumb + Index) | **Increase Brightness** | Normalized ratio up to $1.00$ | Increases up to 100% |
-| **Left Hand** | **Pinky Raised** (Tip above PIP) | **Lock Brightness** | Threshold $\ge 5$ frames | Holds current level steady |
-| **Left Hand** | **Pinky Lowered** | **Unlock Brightness** | Resumes active tracking | Dynamically tracks gestures |
-| **Right Hand** | **Pinch** (Thumb + Index) | **Decrease Volume** | Normalized ratio $< 0.20$ | Lowers master audio volume |
-| **Right Hand** | **Spread** (Thumb + Index) | **Increase Volume** | Normalized ratio up to $1.00$ | Raises master audio volume |
-| **Right Hand** | **Pinky Raised** (Tip above PIP) | **Lock Volume** | Threshold $\ge 5$ frames | Holds current level steady |
-| **Right Hand** | **Pinky Lowered** | **Unlock Volume** | Resumes active tracking | Dynamically tracks gestures |
-| **Keyboard** | **Press `Q`** | **Exit Application** | Releases capture device | Safe window teardown |
+GestureSense renders a dark-mode visual HUD directly over the mirrored webcam feed, displaying real-time 21-point hand landmarks, dynamic brightness and volume fill bars, live percentage readouts, and pinky-lock state indicators for both hands simultaneously.
 
 ---
 
-## 📊 Comparison With Traditional Laptop Controls
+## Existing Solutions & Critical Gaps
 
-| Capability | Hardware Fn Keys | Touchpad Gestures | Single-Hand CV Tools | 🖐️ GestureSense |
-| :--- | :---: | :---: | :---: | :---: |
-| **Touchless / Hands-Free Operation** | ❌ (Physical contact) | ❌ (Physical contact) | ✅ | ✅ **Full dual-hand spatial** |
-| **Simultaneous Volume + Brightness** | ❌ (Sequential keypresses) | ❌ (Single focus) | ❌ (One parameter) | ✅ **Concurrent dual tracking** |
-| **Distance Invariance (Palm Sizing)** | N/A | N/A | ❌ (Raw pixel dist) | ✅ **Normalized Euclidean ratio** |
-| **Accidental Drift Prevention** | N/A | N/A | ❌ (Constant drift) | ✅ **Dedicated Pinky Lock** |
-| **Windows 11 SAC / Code Integrity** | N/A | N/A | ❌ (WinError 4551) | ✅ **Validated binaries** |
-| **Zero Cloud Telemetry** | ✅ | ✅ | ⚠️ (Some require cloud) | ✅ **100% Local execution** |
+- **Physical Contact & Context Switching:** Hardware `Fn` keys and touchpad gestures require physical contact and interrupt workflow during presentations, media playback, or hands-free tasks.
+- **Single-Parameter CV Prototypes:** Most open-source computer vision controllers track only one hand or one metric at a time, forcing users to switch modes.
+- **Distance Sensitivity & Jitter:** Raw pixel-distance implementations break when the user moves closer to or farther from the webcam and suffer from frame-to-frame sensor jitter.
+- **Accidental Drift:** Without a dedicated lock mechanism, lowering or resting a hand causes unintended jumps in volume or brightness.
 
 ---
 
-## 📁 Project Directory Structure
+## Proposed Solution
 
-```text
-GestureSense/
-├── combined_controller_clean.py   # Main computer vision pipeline & Windows API integrations
-├── hand_landmarker.task           # Pretrained MediaPipe hand landmark detection model
-├── requirements.txt               # Pinned package dependencies (with SAC compliance)
-├── run.bat                        # One-click Windows virtual environment launcher
-├── .gitignore                     # Strict exclusion rules (zero secrets / venv isolation)
-└── README.md                      # Comprehensive technical architecture & documentation
+**GestureSense** turns a standard laptop webcam into a dual-hand spatial controller. By combining Google MediaPipe's `HandLandmarker` (`hand_landmarker.task`) with OpenCV, it tracks both hands concurrently: the **left hand** controls monitor backlight brightness via `screen-brightness-control`, and the **right hand** controls Windows master audio gain via `pycaw`. Palm-normalized Euclidean ratios (`0.20` to `1.00`), Exponential Moving Average (EMA) smoothing (`0.15`), and a 5-frame Pinky State Lock ensure stable, drift-free, 100% local execution.
+
+---
+
+## Technical Approach & System Architecture
+
+```mermaid
+flowchart TD
+    A["Webcam Stream (OpenCV)"] --> B["Frame Mirroring & RGB Conversion"]
+    B --> C["MediaPipe HandLandmarker (21 3D Landmarks)"]
+    C --> D["Left Hand Pipeline"]
+    C --> E["Right Hand Pipeline"]
+    D --> F["Palm-Normalized Ratio & Pinky Lock"]
+    E --> G["Palm-Normalized Ratio & Pinky Lock"]
+    F --> H["EMA Smoothing (alpha = 0.15)"]
+    G --> I["EMA Smoothing (alpha = 0.15)"]
+    H --> J["Screen Brightness Control (SBC)"]
+    I --> K["Windows Core Audio (Pycaw)"]
 ```
 
 ---
 
-## 🚀 Installation & Quick Start
+## Key Features
 
-### Prerequisites
-- **Operating System:** Windows 10 or Windows 11 (64-bit)
-- **Python Version:** Python 3.10 or 3.11
-- **Hardware:** Laptop integrated webcam or external USB camera
-
-### 1. Clone the Repository
-```bash
-git clone https://github.com/Tharun4743/GestureSense.git
-cd GestureSense
-```
-
-### 2. Set Up Virtual Environment & Dependencies
-```powershell
-# Create virtual environment
-python -m venv .venv
-
-# Activate virtual environment
-.\.venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements.txt
-```
-
-> 🛡️ **Windows 11 Note:** `requirements.txt` strictly pins `mediapipe==0.10.14` to ensure binary signatures comply with Windows 11 Smart App Control (SAC) and prevent `[WinError 4551]` policy rejections.
+- **Independent Dual-Hand Control:** Left hand adjusts screen brightness (`0%–100%`) while the right hand independently adjusts master system volume (`0%–100%`).
+- **Palm-Normalized Spatial Dynamics:** Computes thumb-to-index Euclidean distance normalized against palm size (wrist to middle MCP), keeping sensitivity consistent regardless of distance from the camera.
+- **Pinky State Lock:** Raising the pinky finger above its PIP joint for 5 consecutive frames (`LOCK_THRESHOLD = 5`) freezes the current brightness or volume level to prevent accidental drift.
+- **EMA Signal Smoothing:** Applies Exponential Moving Average filtering (`SMOOTHING_FACTOR = 0.15`) with update throttling (`BRIGHTNESS_UPDATE_DELAY = 0.08`, `VOLUME_UPDATE_THRESHOLD = 0.005`) for fluid transitions.
+- **Real-Time Dark-Mode HUD:** Overlays live percentage metrics, dynamic fill bars, hand presence status, and lock indicators on the mirrored OpenCV window.
+- **100% Local & Privacy-First:** Processes all webcam frames locally on-device with zero cloud telemetry or external API calls.
 
 ---
 
-## 🎬 Running the Application
+## Tech Stack
 
-### Option A: One-Click Windows Launcher (Recommended)
-Double-click `run.bat` in the project root directory or run:
-```cmd
-run.bat
-```
-
-### Option B: Terminal Execution
-```powershell
-.\.venv\Scripts\activate
-python combined_controller_clean.py
-```
-
-*Press **`Q`** at any time while the window is focused to exit cleanly.*
+| Layer | Technology | Purpose |
+| :--- | :--- | :--- |
+| **Computer Vision** | OpenCV (`opencv-python`), NumPy | Webcam capture, frame mirroring, vector math, and HUD rendering |
+| **Hand Tracking** | MediaPipe (`mediapipe==0.10.14`) | 21-point 3D hand landmark detection via `hand_landmarker.task` |
+| **Display Control** | `screen-brightness-control` | Cross-monitor backlight brightness adjustment |
+| **Audio Control** | `pycaw`, `comtypes` | Windows Core Audio master volume scalar control |
+| **Language & Runtime** | Python 3.10 / 3.11 | Core application logic and real-time event loop |
 
 ---
 
-## ⚙️ Configuration & Engineering Tuning
+## Impact
 
-Key parameters in `combined_controller_clean.py` can be tuned for your environment:
-
-```python
-CAMERA_INDEX = 0             # Camera ID (use 1 or 2 for external USB webcams)
-MIN_RATIO = 0.20             # Pinch distance threshold representing 0%
-MAX_RATIO = 1.00             # Spread distance threshold representing 100%
-SMOOTHING_FACTOR = 0.15      # Exponential Moving Average factor (0.01 - 1.0)
-LOCK_THRESHOLD = 5           # Minimum consecutive frames to engage pinky lock
-BRIGHTNESS_UPDATE_DELAY = 0.08  # Cooldown rate-limiter for screen brightness API
-VOLUME_UPDATE_THRESHOLD = 0.005 # Sensitivity delta required to trigger volume write
-```
+- Enables touchless, simultaneous adjustment of two core laptop hardware controls using only a built-in webcam.
+- Eliminates calibration steps and distance sensitivity through palm-normalized spatial ratios and EMA smoothing.
+- Demonstrates production-ready real-time computer vision integration with Windows system APIs.
 
 ---
 
-## 🛡️ Security, Privacy & Performance
-
-- **100% Local Processing:** Video frames are processed entirely in volatile memory and immediately discarded. No video, images, or biometric features are ever stored to disk or transmitted over the network.
-- **Hardware Efficiency:** Utilizes lightweight CPU-optimized inference with MediaPipe's TFLite framework, running at steady real-time 30+ FPS on standard laptop processors.
-- **Protected API Calls:** Throttles DDC/CI monitor commands and Core Audio COM calls to prevent I/O saturation and eliminate UI stutter.
-
----
-
-## 👨‍💻 Author & Engineering Credentials
+## Author & Links
 
 <table border="0" itemscope itemtype="https://schema.org/Person">
   <tr>
@@ -184,20 +90,16 @@ VOLUME_UPDATE_THRESHOLD = 0.005 # Sensitivity delta required to trigger volume w
     <td>
       <h3 itemprop="name">Tharunkumar K</h3>
       <p>
-        <b itemprop="jobTitle">Full Stack Developer & AI Systems Engineer</b> | <b>V.S.B. Engineering College (VSBEC)</b><br/>
+        <b itemprop="jobTitle">Full-Stack Systems Engineer &amp; AI/ML Developer</b> | <b>V.S.B. Engineering College (VSBEC)</b><br/>
         🎓 <b>B.Tech in Information Technology</b> — <b>V.S.B. Engineering College, Karur</b> (Batch 2024–2028)<br/>
-        🏆 <b>2× Hackathon Winner</b> | 🥇 <b>CODE THUGS 2K26</b> | 🥉 <b>Neural Minds</b><br/>
-        🇮🇳 <b>India Innovates 2026 & Odoo × NMIT 2026 Finalist</b> | 🚀 <b>SIH 2025 & 2026 Top 50</b><br/>
-        🌟 Recognized for <b>Best GitHub Profile & Top Developer</b> @ <b>V.S.B. ENGINEERING COLLEGE</b>
+        💼 <b>Full-Stack Engineering Intern</b> — <b>Neura Global</b> (Certificate ID: <code>NG/SIP/2026/015</code>) · <b>Software Intern</b> — <b>Infosys Springboard</b><br/>
+        🏆 <b>1st Place Winner</b> — <b>Code Thugs 2K26</b> | 🥉 <b>3rd Prize</b> — <b>Neural Minds AI/ML Hackathon</b><br/>
+        🇮🇳 <b>National Finalist</b> — <b>Odoo × NMIT 2026 &amp; India Innovates 2026</b> | 🚀 <b>SIH 2025 &amp; 2026 Top 50 Nominee</b>
       </p>
       <p>
-        🚀 <b>Top Flagship Engineering Projects:</b><br/>
-        • 🏛️ <b>TaskManager (VSBEC IT Vault)</b> — Institutional Task Governance & LeetCode/GitHub Sync &nbsp;<a href="https://github.com/Tharun4743/Taskmanager"><img src="https://img.shields.io/badge/Code-181717?style=flat-square&logo=github&logoColor=white" alt="Code" /></a>&nbsp;<a href="https://it-taskmanager.vercel.app/"><img src="https://img.shields.io/badge/Live_Demo-10B981?style=flat-square&logo=vercel&logoColor=white" alt="Live Demo" /></a><br/>
-        • 🧠 <b>TK-Vault</b> — Sovereign Document Intelligence & Air-Gapped RAG Engine &nbsp;<a href="https://github.com/Tharun4743/TK-Vault"><img src="https://img.shields.io/badge/Code-181717?style=flat-square&logo=github&logoColor=white" alt="Code" /></a><br/>
-        • ⚡ <b>TK Code Studio</b> — Visual In-Browser Live Editing Studio for Web Apps &nbsp;<a href="https://github.com/Tharun4743/TK_CodeStudio"><img src="https://img.shields.io/badge/Code-181717?style=flat-square&logo=github&logoColor=white" alt="Code" /></a><br/>
-        • 🪖 <b>Smart Helmet IoT</b> — SIH Top 50 Dual-Unit Motorcycle Accident Prevention System &nbsp;<a href="https://github.com/Tharun4743/SmartHelmet-IoT"><img src="https://img.shields.io/badge/Code-181717?style=flat-square&logo=github&logoColor=white" alt="Code" /></a>
-      </p>
-      <p>
+        🚀 <b>Flagship Engineering Systems:</b><br/>
+        • ⚡ <b>GOAT Code Editor (GOAT-CE)</b> — Real-Time Collaborative Web IDE, WebRTC Voice Mesh &amp; AI &nbsp;<a href="https://github.com/Tharun4743/GOAT-CE"><img src="https://img.shields.io/badge/Code-181717?style=flat-square&logo=github&logoColor=white" alt="Code" /></a>&nbsp;<a href="https://goatcode-editor.onrender.com"><img src="https://img.shields.io/badge/Live_Demo-10B981?style=flat-square&logo=vercel&logoColor=white" alt="Live Demo" /></a><br/>
+        • 🏛️ <b>VSBEC IT Vault (TaskManager)</b> — Institutional Task Governance, Coding Sandbox &amp; LeetCode/GitHub Sync &nbsp;<a href="https://github.com/Tharun4743/taskmanager"><img src="https://img.shields.io/badge/Code-181717?style=flat-square&logo=github&logoColor=white" alt="Code" /></a>&nbsp;<a href="https://taskmanagervsbec.vercel.app/"><img src="https://img.shields.io/badge/Live_Demo-10B981?style=flat-square&logo=vercel&logoColor=white" alt="Live Demo" /></a><br/>
         <a href="https://tharunkumark4743.netlify.app/"><img src="https://img.shields.io/badge/Portfolio-0284c7?style=flat-square&logo=googlechrome&logoColor=white" alt="Portfolio" /></a>&nbsp;
         <a href="https://github.com/Tharun4743"><img src="https://img.shields.io/badge/GitHub-181717?style=flat-square&logo=github&logoColor=white" alt="GitHub" /></a>&nbsp;
         <a href="https://www.linkedin.com/in/tharunkumark4743"><img src="https://img.shields.io/badge/LinkedIn-0A66C2?style=flat-square&logo=linkedin&logoColor=white" alt="LinkedIn" /></a>&nbsp;
@@ -210,7 +112,15 @@ VOLUME_UPDATE_THRESHOLD = 0.005 # Sensitivity delta required to trigger volume w
 
 ---
 
-## 📄 License & Attribution
+## License
 
-- Engineered and maintained by **Tharunkumar K** ([@Tharun4743](https://github.com/Tharun4743)).
-- Released under the **MIT License**. Free for educational, research, and personal use.
+This project is licensed under the MIT License.
+
+<!--
+SEO & Recruiter Metadata:
+Project: GestureSense
+Category: Computer Vision, Human-Computer Interaction (HCI), Windows Automation
+Technologies: Python, OpenCV, MediaPipe, NumPy, Pycaw, Comtypes, screen-brightness-control
+Author: Tharunkumar K (V.S.B. Engineering College, Karur)
+Keywords: Dual-Hand Gesture Control, Touchless Laptop Controller, MediaPipe HandLandmarker, OpenCV Brightness Volume Control, Windows Core Audio, EMA Smoothing
+-->
